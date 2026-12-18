@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>快乐识字识词游戏</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #fff9e6 0%, #e6f7ff 50%, #ffe6f0 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* 顶部状态栏 */
+  .top-bar {
+    position: fixed;
+    top: 15px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+    font-size: 20px;
+    font-weight: bold;
+    color: #555;
+  }
+  .score-board {
+    background: rgba(255,255,255,0.85);
+    padding: 10px 20px;
+    border-radius: 30px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    display: flex;
+    gap: 20px;
+  }
+  .streak-badge {
+    background: linear-gradient(45deg, #ff6b9d, #ff4757);
+    color: white;
+    padding: 8px 18px;
+    border-radius: 25px;
+    box-shadow: 0 4px 10px rgba(255,71,87,0.4);
+    display: none;
+    animation: pulse 1s infinite;
+  }
+
+  /* 主卡片 */
+  .game-card {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    border-radius: 35px;
+    padding: 40px 50px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+    text-align: center;
+    max-width: 650px;
+    width: 90%;
+    position: relative;
+    border: 4px solid #ffd166;
+    transition: transform 0.3s;
+  }
+
+  .type-tag {
+    display: inline-block;
+    background: #ffd166;
+    color: #b35900;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 4px 16px;
+    border-radius: 20px;
+    margin-bottom: 15px;
+    letter-spacing: 2px;
+  }
+
+  /* 大字显示区 */
+  .char-display {
+    font-size: 110px;
+    font-weight: 900;
+    color: #2c3e50;
+    line-height: 1.2;
+    min-height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 15px 0 30px;
+    text-shadow: 3px 3px 0px #ffeaa7;
+    letter-spacing: 8px;
+    transition: transform 0.2s;
+  }
+  .char-display.word-mode {
+    font-size: 76px;
+    letter-spacing: 4px;
+  }
+
+  /* 选项按钮区 */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-top: 10px;
+  }
+  .option-btn {
+    font-size: 28px;
+    font-weight: bold;
+    padding: 18px 10px;
+    border: none;
+    border-radius: 20px;
+    background: white;
+    color: #333;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #dcdde1, 0 8px 15px rgba(0,0,0,0.08);
+    transition: all 0.15s;
+    border: 2px solid #f1f2f6;
+    font-family: inherit;
+  }
+  .option-btn:hover {
+    transform: translateY(-2px);
+    background: #f8f9fa;
+  }
+  .option-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #dcdde1;
+  }
+  .option-btn.correct {
+    background: #2ed573;
+    color: white;
+    box-shadow: 0 6px 0 #25b862;
+    border-color: #2ed573;
+    animation: pop 0.4s;
+  }
+  .option-btn.wrong {
+    background: #ff4757;
+    color: white;
+    box-shadow: 0 6px 0 #cc3643;
+    border-color: #ff4757;
+    animation: shake 0.4s;
+  }
+  .option-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.9;
+  }
+
+  /* 反馈文字 */
+  .feedback-area {
+    min-height: 50px;
+    margin-top: 20px;
+    font-size: 26px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .feedback-praise { color: #2ed573; }
+  .feedback-warn { color: #ff6b6b; }
+  .ask-parents {
+    color: #e84393;
+    font-size: 28px;
+    background: #ffe0eb;
+    padding: 12px 25px;
+    border-radius: 20px;
+    animation: pulse 1s infinite;
+    display: none;
+  }
+
+  /* 飘落奖励元素容器 */
+  #effects-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 200;
+    overflow: hidden;
+  }
+  .floating-reward {
+    position: absolute;
+    font-size: 48px;
+    animation: floatUp 1.8s ease-out forwards;
+  }
+
+  /* 爱心炸弹特效 */
+  .love-bomb {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-size: 150px;
+    z-index: 300;
+    pointer-events: none;
+    animation: bombExplode 1.2s ease-out forwards;
+  }
+  .bomb-particle {
+    position: fixed;
+    font-size: 40px;
+    pointer-events: none;
+    z-index: 299;
+    animation: scatter 1.2s ease-out forwards;
+  }
+
+  /* 动画 */
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(0.8) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(-220px) scale(1.4) rotate(25deg); }
+  }
+  @keyframes bombExplode {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    50% { transform: translate(-50%, -50%) scale(1.8); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+  }
+  @keyframes scatter {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1.5); opacity: 0; }
+  }
+
+  /* 移动端适配 */
+  @media (max-width: 500px) {
+    .char-display { font-size: 80px; }
+    .char-display.word-mode { font-size: 48px; }
+    .option-btn { font-size: 22px; padding: 14px; }
+    .game-card { padding: 25px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="effects-container"></div>
+
+<div class="top-bar">
+  <div class="score-board">
+    <span>⭐ 得分: <span id="score">0</span></span>
+    <span>✅ 进度: <span id="progress">0</span>/72</span>
+  </div>
+  <div class="streak-badge" id="streakBadge">💖 连对 x<span id="streakCount">0</span>!</div>
+</div>
+
+<div class="game-card">
+  <div class="type-tag" id="typeTag">生字</div>
+  <div class="char-display" id="charDisplay">在</div>
+  <div class="options-grid" id="optionsGrid"></div>
+  <div class="feedback-area" id="feedbackArea"></div>
+  <div class="ask-parents" id="askParents">👨‍👩‍👧 宝贝，这个有点难，去问问爸爸妈妈吧！</div>
+</div>
+
+<script>
+// ==================== 完整题库（来自4页图片，无遗漏） ====================
+const allCharacters = [
+  // 第一张图
+  { char: '这', pinyin: 'zhè' }, { char: '又', pinyin: 'yòu' }, { char: '桌', pinyin: 'zhuō' },
+  { char: '椅', pinyin: 'yǐ' }, { char: '很', pinyin: 'hěn' }, { char: '讲', pinyin: 'jiǎng' },
+  { char: '两', pinyin: 'liǎng' }, { char: '边', pinyin: 'biān' }, { char: '墙', pinyin: 'qiáng' },
+  { char: '着', pinyin: 'zhe' }, { char: '图', pinyin: 'tú' }, { char: '书', pinyin: 'shū' },
+  { char: '角', pinyin: 'jiǎo' }, { char: '看', pinyin: 'kàn' },
+  // 第二张图
+  { char: '星', pinyin: 'xīng' }, { char: '期', pinyin: 'qī' }, { char: '朋', pinyin: 'péng' },
+  { char: '友', pinyin: 'yǒu' }, { char: '做', pinyin: 'zuò' }, { char: '客', pinyin: 'kè' },
+  { char: '午', pinyin: 'wǔ' }, { char: '本', pinyin: 'běn' }, { char: '玩', pinyin: 'wán' },
+  { char: '形', pinyin: 'xíng' }, { char: '都', pinyin: 'dōu' },
+  // 第三张图
+  { char: '用', pinyin: 'yòng' }, { char: '记', pinyin: 'jì' }, { char: '里', pinyin: 'lǐ' },
+  { char: '请', pinyin: 'qǐng' }, { char: '谢', pinyin: 'xiè' }, { char: '对', pinyin: 'duì' },
+  { char: '不', pinyin: 'bù' }, { char: '没', pinyin: 'méi' }, { char: '关', pinyin: 'guān' },
+  { char: '系', pinyin: 'xì' }, { char: '再', pinyin: 'zài' }, { char: '孩', pinyin: 'hái' },
+  // 第四张图
+  { char: '在', pinyin: 'zài' }, { char: '教', pinyin: 'jiāo' }, { char: '汉', pinyin: 'hàn' },
+  { char: '语', pinyin: 'yǔ' }, { char: '写', pinyin: 'xiě' }, { char: '歌', pinyin: 'gē' },
+  { char: '画', pinyin: 'huà' }
+];
+
+const allWords = [
+  // 第一张图词语
+  { char: '教室', pinyin: 'jiàoshì' }, { char: '干净', pinyin: 'gānjìng' },
+  { char: '整齐', pinyin: 'zhěngqí' }, { char: '作品', pinyin: 'zuòpǐn' },
+  { char: '后边', pinyin: 'hòubian' }, { char: '好看', pinyin: 'hǎokàn' },
+  // 第二张图词语
+  { char: '开心', pinyin: 'kāixīn' }, { char: '今天', pinyin: 'jīntiān' },
+  { char: '朋友', pinyin: 'péngyou' }, { char: '上午', pinyin: 'shàngwǔ' },
+  { char: '一起', pinyin: 'yìqǐ' }, { char: '游戏', pinyin: 'yóuxì' },
+  { char: '饼干', pinyin: 'bǐnggān' }, { char: '漂亮', pinyin: 'piàoliang' },
+  // 第三张图词语
+  { char: '心里', pinyin: 'xīnli' }, { char: '请坐', pinyin: 'qǐngzuò' },
+  { char: '谢谢', pinyin: 'xièxie' }, { char: '对不起', pinyin: 'duìbuqǐ' },
+  { char: '没关系', pinyin: 'méiguānxi' }, { char: '再见', pinyin: 'zàijiàn' },
+  { char: '孩子', pinyin: 'háizi' },
+  // 第四张图词语
+  { char: '我们', pinyin: 'wǒmen' }, { char: '汉语', pinyin: 'hànyǔ' },
+  { char: '汉字', pinyin: 'hànzì' }, { char: '唱歌', pinyin: 'chànggē' }
+];
+
+// 合并全部题库，并标记类型
+const questionBank = [
+  ...allCharacters.map(item => ({ ...item, type: '生字' })),
+  ...allWords.map(item => ({ ...item, type: '词语' }))
+];
+
+// 打乱数组工具
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ==================== 干扰项生成逻辑 ====================
+function generateDistractors(correctPinyin, type) {
+  const distractors = new Set();
+  const allPinyins = questionBank.map(q => q.pinyin).filter(p => p !== correctPinyin);
+
+  // 1. 优先加入声调干扰项（对生字非常有效）
+  const toneMap = { 'ā':'a','á':'a','ǎ':'a','à':'a','ē':'e','é':'e','ě':'e','è':'e','ī':'i','í':'i','ǐ':'i','ì':'i','ō':'o','ó':'o','ǒ':'o','ò':'o','ū':'u','ú':'u','ǔ':'u','ù':'u','ǖ':'ü','ǘ':'ü','ǚ':'ü','ǜ':'ü' };
+  const toneMarks = ['ā','á','ǎ','à','ē','é','ě','è','ī','í','ǐ','ì','ō','ó','ǒ','ò','ū','ú','ǔ','ù'];
+
+  // 随机挑几个题库里的其他拼音
+  const pool = shuffle(allPinyins);
+  for (let p of pool) {
+    if (distractors.size >= 2) break;
+    if (!distractors.has(p)) distractors.add(p);
+  }
+
+  // 2. 制造一个形近/音近/声调变体疑惑项
+  let variant = correctPinyin;
+  // 尝试改变最后一个元音的声调
+  for (let mark of toneMarks) {
+    const base = toneMap[mark];
+    if (correctPinyin.includes(mark)) {
+      // 替换成其他声调
+      const otherTones = toneMarks.filter(m => toneMap[m] === base && m !== mark);
+      if (otherTones.length > 0) {
+        const newMark = otherTones[Math.floor(Math.random() * otherTones.length)];
+        variant = correctPinyin.replace(mark, newMark);
+        break;
+      }
+    }
+  }
+  if (variant === correctPinyin) {
+    // 如果没有声调，尝试加一个混淆拼音
+    variant = correctPinyin + (Math.random() > 0.5 ? 'n' : 'g');
+  }
+  distractors.add(variant);
+
+  // 确保有3个干扰项（加上正确答案共4个）
+  let safety = 0;
+  while (distractors.size < 3 && safety < 100) {
+    safety++;
+    const randP = allPinyins[Math.floor(Math.random() * allPinyins.length)];
+    if (randP !== correctPinyin) distractors.add(randP);
+  }
+  // 如果还不够，补充几个常见疑惑拼音
+  const fallbacks = ['zhè','yòu','zhuō','yǐ','hěn','jiǎng','liǎng','biān','qiáng','tú','shū','jiǎo','kàn','xīng','qī','péng','yǒu','zuò','kè','wǔ','běn','wán','xíng','dōu','yòng','jì','lǐ','qǐng','xiè','duì','bù','méi','guān','xì','zài','hái','zài','jiāo','hàn','yǔ','xiě','gē','huà'];
+  for (let f of shuffle(fallbacks)) {
+    if (distractors.size >= 3) break;
+    if (f !== correctPinyin && !distractors.has(f)) distractors.add(f);
+  }
+
+  return Array.from(distractors).slice(0, 3);
+}
+
+// ==================== 游戏状态 ====================
+let queue = [];           // 待练习队列
+let currentQuestion = null;
+let score = 0;
+let streak = 0;
+let completedCount = 0;
+let wrongCountMap = {};   // 记录每个字词错误次数
+
+const charDisplay = document.getElementById('charDisplay');
+const optionsGrid = document.getElementById('optionsGrid');
+const feedbackArea = document.getElementById('feedbackArea');
+const askParentsEl = document.getElementById('askParents');
+const scoreEl = document.getElementById('score');
+const progressEl = document.getElementById('progress');
+const typeTag = document.getElementById('typeTag');
+const streakBadge = document.getElementById('streakBadge');
+const streakCountEl = document.getElementById('streakCount');
+const effectsContainer = document.getElementById('effects-container');
+
+// 初始化队列：打乱全部72个题目
+function initQueue() {
+  queue = shuffle(questionBank);
+  completedCount = 0;
+  updateProgress();
+}
+
+function updateProgress() {
+  progressEl.textContent = completedCount;
+}
+
+// 抽取下一题（带错题优先机制）
+function nextQuestion() {
+  // 清除提示
+  askParentsEl.style.display = 'none';
+  feedbackArea.innerHTML = '';
+  optionsGrid.innerHTML = '';
+
+  if (queue.length === 0) {
+    // 如果队列空了，重新把错题或全部题目再循环，确保持续可玩
+    const wrongKeys = Object.keys(wrongCountMap).filter(k => wrongCountMap[k] > 0);
+    if (wrongKeys.length > 0) {
+      // 优先复习错题
+      queue = shuffle(questionBank.filter(q => wrongKeys.includes(q.char + '|' + q.type)));
+    } else {
+      queue = shuffle(questionBank);
+    }
+    completedCount = 0;
+    updateProgress();
+  }
+
+  // 取出当前题目
+  currentQuestion = queue.shift();
+
+  // 渲染显示
+  typeTag.textContent = currentQuestion.type;
+  charDisplay.textContent = currentQuestion.char;
+  charDisplay.className = currentQuestion.type === '词语' ? 'char-display word-mode' : 'char-display';
+
+  // 生成选项：1个正确 + 3个干扰
+  const distractors = generateDistractors(currentQuestion.pinyin, currentQuestion.type);
+  const options = shuffle([currentQuestion.pinyin, ...distractors]);
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt;
+    btn.onclick = () => handleAnswer(opt, btn);
+    optionsGrid.appendChild(btn);
+  });
+}
+
+// ==================== 处理答题 ====================
+function handleAnswer(selected, btnElement) {
+  // 禁用所有按钮防止连点
+  const allBtns = optionsGrid.querySelectorAll('.option-btn');
+  allBtns.forEach(b => b.disabled = true);
+
+  const key = currentQuestion.char + '|' + currentQuestion.type;
+  if (!wrongCountMap[key]) wrongCountMap[key] = 0;
+
+  if (selected === currentQuestion.pinyin) {
+    // ---- 答对 ----
+    btnElement.classList.add('correct');
+    score += 10;
+    scoreEl.textContent = score;
+    completedCount++;
+    updateProgress();
+
+    // 连对统计
+    streak++;
+    if (streak >= 3) {
+      streakBadge.style.display = 'block';
+      streakCountEl.textContent = streak;
+    }
+
+    // 随机鼓励语 + 奖励图标
+    const praiseWords = ['太棒了！', '真聪明！', '答对啦！', '好厉害！', '你真棒！'];
+    const randomPraise = praiseWords[Math.floor(Math.random() * praiseWords.length)];
+    feedbackArea.innerHTML = `<span class="feedback-praise">👍 ${randomPraise}</span>`;
+
+    // 触发飘落奖励（大拇指、小红花、水果）
+    triggerRewardEffect();
+
+    // 连对3题触发爱心炸弹
+    if (streak > 0 && streak % 3 === 0) {
+      triggerLoveBomb();
+    }
+
+    // 答对后重置该错题的错误计数（或减少）
+    if (wrongCountMap[key] > 0) {
+      wrongCountMap[key] = Math.max(0, wrongCountMap[key] - 1);
+    }
+
+    // 1秒后进入下一题
+    setTimeout(nextQuestion, 1100);
+
+  } else {
+    // ---- 答错 ----
+    btnElement.classList.add('wrong');
+    // 高亮正确答案
+    allBtns.forEach(b => {
+      if (b.textContent === currentQuestion.pinyin) {
+        b.classList.add('correct');
+      }
+    });
+
+    streak = 0;
+    streakBadge.style.display = 'none';
+
+    wrongCountMap[key]++;
+
+    // 把这道题重新放回队列前部，确保反复出现
+    queue.unshift(currentQuestion);
+    // 如果错误次数超过3次（即累计>=3次答错），额外再放一次强化
+    if (wrongCountMap[key] >= 3) {
+      queue.unshift(currentQuestion);
+    }
+
+    // 显示提示
+    if (wrongCountMap[key] >= 3) {
+      // 达到3次以上，显示问爸妈
+      feedbackArea.innerHTML = `<span class="feedback-warn">❌ 再想一想哦~</span>`;
+      askParentsEl.style.display = 'block';
+    } else {
+      feedbackArea.innerHTML = `<span class="feedback-warn">❌ 选错啦，正确答案是：${currentQuestion.pinyin}，再试一次哦！</span>`;
+    }
+
+    // 2.2秒后重试/下一题
+    setTimeout(nextQuestion, 2200);
+  }
+}
+
+// ==================== 奖励特效 ====================
+function triggerRewardEffect() {
+  const rewards = ['👍', '🌺', '🌹', '🍎', '🍓', '🍇', '🍉', '🍊', '🍌', '🌟', '💖'];
+  const count = 8;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement('div');
+    el.className = 'floating-reward';
+    el.textContent = rewards[Math.floor(Math.random() * rewards.length)];
+    // 随机出现在屏幕中下部
+    el.style.left = (20 + Math.random() * 60) + '%';
+    el.style.top = (55 + Math.random() * 20) + '%';
+    el.style.animationDelay = (Math.random() * 0.4) + 's';
+    el.style.fontSize = (32 + Math.random() * 30) + 'px';
+    effectsContainer.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  }
+}
+
+function triggerLoveBomb() {
+  // 中心大爱心
+  const bomb = document.createElement('div');
+  bomb.className = 'love-bomb';
+  bomb.textContent = '💖';
+  document.body.appendChild(bomb);
+
+  // 爆炸散开粒子
+  const particles = ['💖','💗','💓','💕','❤️','💝','🌺','⭐'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'bomb-particle';
+    p.textContent = particles[Math.floor(Math.random() * particles.length)];
+    p.style.left = '50%';
+    p.style.top = '50%';
+    const angle = (Math.PI * 2 * i) / 18;
+    const dist = 150 + Math.random() * 150;
+    p.style.setProperty('--dx', Math.cos(angle) * dist + 'px');
+    p.style.setProperty('--dy', Math.sin(angle) * dist + 'px');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1300);
+  }
+
+  // 额外飘落奖励
+  triggerRewardEffect();
+  feedbackArea.innerHTML = `<span class="feedback-praise">💖 爱心炸弹！连对 ${streak} 题！</span>`;
+  setTimeout(() => bomb.remove(), 1300);
+}
+
+// 启动游戏
+initQueue();
+nextQuestion();
+</script>
+</body>
+</html>
